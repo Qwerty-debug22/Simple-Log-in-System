@@ -15,6 +15,7 @@
   - Publishes the project root and routes `/api/auth` to the serverless function.
 - **Node.js dependency:** `package.json`
   - Declares `@netlify/blobs`, used by the backend to store application state.
+- **JSON-file note:** `package.json` and `package-lock.json` cannot contain comments because JSON does not support comment syntax; this guide labels their purpose.
 
 ## Request flow
 

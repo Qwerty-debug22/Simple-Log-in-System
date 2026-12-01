@@ -153,6 +153,7 @@
       setBanner("login-ok", "Exited passkey check.");
     }
 
+    // FRONT END -> BACK END: send form data to the Netlify auth endpoint.
     async function callAuth(payload) {
       const res = await fetch("/api/auth", {
         method: "POST",

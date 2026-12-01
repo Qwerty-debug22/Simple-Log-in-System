@@ -1,7 +1,9 @@
+# NETLIFY DEPLOY CONFIG: publish the site and locate its serverless functions.
 [build]
   publish = "."
   functions = "netlify/functions"
 
+# BACK-END ROUTING: forward the front-end API path to the auth function.
 [[redirects]]
   from = "/api/auth"
   to = "/.netlify/functions/auth"

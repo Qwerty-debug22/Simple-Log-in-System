@@ -96,7 +96,7 @@ export default async (req) => {
   const uname = String(body.username || "").trim().toLowerCase();
   const clock = nowClock();
 
-  // DATABASE LAYER: key-value/blob storage; there are no SQL tables or relations.
+  // DATABASE / RDBMS: no relational database or SQL; Netlify Blobs stores JSON key-value data.
   const store = getStore("ias_auth_store");
   const state = await loadState(store);
   const signingSecret = Netlify.env.get("SESSION_SECRET");
@@ -104,6 +104,7 @@ export default async (req) => {
     return jsonRes({ ok: false, error: "Authentication service is not configured" }, 500);
   }
 
+  // BACK-END ACTION: verify the password and track failed login attempts.
   if (action === "login") {
     const pw = String(body.password || "");
     if (!GMAIL_RE.test(uname)) {
@@ -142,6 +143,7 @@ export default async (req) => {
     return jsonRes({ ok: true, user: uname, token: signToken(uname, signingSecret) });
   }
 
+  // BACK-END ACTION: verify the numeric passkey after failed password attempts.
   if (action === "passkey_login") {
     const pk = String(body.passkey || "").trim();
     const user = GMAIL_RE.test(uname) ? state.users[uname] : null;
@@ -165,6 +167,7 @@ export default async (req) => {
     return jsonRes({ ok: true, user: uname, token: signToken(uname, signingSecret) });
   }
 
+  // BACK-END ACTION: validate a new account and save its password/passkey hashes.
   if (action === "register") {
     const pw = String(body.password || "");
     const pk = String(body.passkey || "").trim();
