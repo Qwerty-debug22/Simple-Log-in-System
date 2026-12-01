@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>IAS Auth &amp; Passkey Demo</title>
   <style>
+    /* CSS: page layout, form controls, status messages, and passkey dialog. */
     body { font-family: Arial, sans-serif; background: #eceff4; margin: 0; padding: 40px 16px; }
     .box { max-width: 350px; margin: 0 auto; background: #fff; padding: 20px; border: 1px solid #d0d7de; border-radius: 6px; text-align: center; }
     label { display: block; text-align: left; margin-top: 10px; font-size: 14px; }
@@ -48,6 +49,7 @@
   </style>
 </head>
 <body>
+  <!-- FRONT END / HTML: login form and demo credentials. -->
   <div id="login-view" class="box">
     <h2>Log In</h2>
     <div id="login-err" class="err hidden"></div>
@@ -68,6 +70,7 @@
     </div>
   </div>
 
+  <!-- FRONT END / HTML: account registration form. -->
   <div id="register-view" class="box hidden">
     <h2>Register</h2>
     <div id="reg-err" class="err hidden"></div>
@@ -85,12 +88,14 @@
     <p class="link"><a href="#" onclick="showView('login'); return false;">Back to login</a></p>
   </div>
 
+  <!-- FRONT END / HTML: post-login dashboard. -->
   <div id="dashboard-view" class="box hidden">
     <h3 id="dash-user">Hi</h3>
     <p class="ok">Authenticated securely on Netlify.</p>
     <button type="button" onclick="logout()">Sign Out</button>
   </div>
 
+  <!-- FRONT END / HTML: passkey recovery dialog after failed logins. -->
   <div id="lock-backdrop" class="lock-backdrop">
     <div class="lock-window" role="dialog" aria-label="Passkey Required">
       <div class="lock-titlebar">
@@ -110,6 +115,7 @@
   </div>
 
   <script>
+    // FRONT-END JAVASCRIPT: switches views, handles forms, and calls the backend API.
     let lockedUsername = "";
 
     function digitsOnly(el) {

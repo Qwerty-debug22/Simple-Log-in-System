@@ -1,6 +1,7 @@
 import { getStore } from "@netlify/blobs";
 import crypto from "node:crypto";
 
+// BACK END: Netlify serverless function for login, passkey login, and registration.
 const GMAIL_RE = /^[A-Za-z0-9._%+-]+@(gmail\.com|googlemail\.com)$/;
 const PASSKEY_RE = /^[0-9]+$/;
 const DEMO_EMAIL = "demo@gmail.com";
@@ -46,6 +47,7 @@ function getDefaultState() {
 }
 
 async function loadState(store) {
+  // DATA STORAGE (not an RDBMS): auth_state is one JSON object in Netlify Blobs.
   let state = await store.get("auth_state", { type: "json" });
   const defaults = getDefaultState();
   if (!state || !state.users) {
@@ -94,6 +96,7 @@ export default async (req) => {
   const uname = String(body.username || "").trim().toLowerCase();
   const clock = nowClock();
 
+  // DATABASE LAYER: key-value/blob storage; there are no SQL tables or relations.
   const store = getStore("ias_auth_store");
   const state = await loadState(store);
   const signingSecret = Netlify.env.get("SESSION_SECRET");
