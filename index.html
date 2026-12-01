@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IAS Auth &amp; Passkey Demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #eceff4; margin: 0; padding: 40px 16px; }
+    .box { max-width: 350px; margin: 0 auto; background: #fff; padding: 20px; border: 1px solid #d0d7de; border-radius: 6px; text-align: center; }
+    label { display: block; text-align: left; margin-top: 10px; font-size: 14px; }
+    input { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+    button { width: 100%; padding: 9px; margin-top: 14px; background: #1f6feb; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; }
+    button:hover { background: #1a5cc4; }
+    .btn-exit { background: #57606a; margin-top: 8px; }
+    .btn-exit:hover { background: #424a53; }
+    .err { color: #b31d28; background: #ffeef0; padding: 8px; border-radius: 4px; font-size: 13px; text-align: left; }
+    .ok { color: #165c26; background: #e6ffed; padding: 8px; border-radius: 4px; font-size: 13px; text-align: left; }
+    .link { margin-top: 12px; font-size: 13px; }
+    .link a { color: #1f6feb; text-decoration: none; }
+    .demo-box { margin-top: 14px; padding: 10px 12px; background: #f6f8fa; border: 1px dashed #8c959f; border-radius: 4px; font-size: 12px; color: #24292f; text-align: left; line-height: 1.5; }
+    .demo-box p { margin: 2px 0; }
+    .meter-wrap { width: 100%; height: 8px; background: #e5e7eb; border-radius: 4px; margin-top: 8px; overflow: hidden; }
+    .meter-bar { height: 100%; width: 0%; transition: width 0.2s, background-color 0.2s; }
+    .strength-text { text-align: left; font-size: 12px; margin-top: 4px; color: #57606a; }
+    .hidden { display: none; }
+    .lock-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      align-items: center; justify-content: center; z-index: 999;
+    }
+    .lock-backdrop.open { display: flex; }
+    .lock-window {
+      width: 295px; background: #ffffff; border: 2px solid #cf222e;
+      border-radius: 8px; box-shadow: 0 12px 30px rgba(0,0,0,0.25);
+      overflow: hidden; text-align: left;
+    }
+    .lock-titlebar {
+      background: #cf222e; color: #fff; padding: 9px 12px;
+      font-size: 13px; font-weight: bold;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .lock-close {
+      background: transparent; color: #fff; border: none; width: auto;
+      margin: 0; padding: 0 4px; font-size: 15px; cursor: pointer;
+    }
+    .lock-body { padding: 14px; font-size: 13px; color: #24292f; }
+    .pk-input { font-size: 16px; letter-spacing: 3px; text-align: center; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <div id="login-view" class="box">
+    <h2>Log In</h2>
+    <div id="login-err" class="err hidden"></div>
+    <div id="login-ok" class="ok hidden"></div>
+    <form id="login-form">
+      <label for="login-user">Gmail Address</label>
+      <input type="email" id="login-user" placeholder="you@gmail.com" required />
+      <label for="login-pw">Password</label>
+      <input type="password" id="login-pw" required />
+      <button type="submit">Log In</button>
+    </form>
+    <p class="link"><a href="#" onclick="showView('register'); return false;">Create account &amp; passkey</a></p>
+    <div class="demo-box">
+      <p><strong>Demo Account (Dummy Gmail):</strong></p>
+      <p>Gmail: <code>demo@gmail.com</code></p>
+      <p>Password: <code>demo1234</code></p>
+      <p>Passkey (Numbers Only): <code>123456</code></p>
+    </div>
+  </div>
+
+  <div id="register-view" class="box hidden">
+    <h2>Register</h2>
+    <div id="reg-err" class="err hidden"></div>
+    <form id="register-form">
+      <label for="reg-user">Create your gmail address</label>
+      <input type="email" id="reg-user" placeholder="you@gmail.com" required />
+      <label for="reg-pw">Password</label>
+      <input type="password" id="reg-pw" oninput="checkStrength()" required />
+      <div class="meter-wrap"><div id="pw-bar" class="meter-bar"></div></div>
+      <div id="pw-label" class="strength-text">Password strength: None</div>
+      <label for="reg-pk">Create Numeric Passkey (Numbers Only)</label>
+      <input type="text" id="reg-pk" class="pk-input" inputmode="numeric" pattern="[0-9]+" placeholder="e.g. 482910" oninput="digitsOnly(this)" required />
+      <button type="submit">Register</button>
+    </form>
+    <p class="link"><a href="#" onclick="showView('login'); return false;">Back to login</a></p>
+  </div>
+
+  <div id="dashboard-view" class="box hidden">
+    <h3 id="dash-user">Hi</h3>
+    <p class="ok">Authenticated securely on Netlify.</p>
+    <button type="button" onclick="logout()">Sign Out</button>
+  </div>
+
+  <div id="lock-backdrop" class="lock-backdrop">
+    <div class="lock-window" role="dialog" aria-label="Passkey Required">
+      <div class="lock-titlebar">
+        <span>3 Failed Attempts — Passkey Required</span>
+        <button type="button" class="lock-close" onclick="exitPopup()">✕</button>
+      </div>
+      <div class="lock-body">
+        <div id="popup-msg">3 failed attempts reached. Enter passkey to log in.</div>
+        <form id="popup-form">
+          <label for="popup-pk">Numeric Passkey (0–9 only)</label>
+          <input type="text" id="popup-pk" class="pk-input" inputmode="numeric" pattern="[0-9]+" placeholder="Enter passkey" oninput="digitsOnly(this)" />
+          <button type="submit">Log In</button>
+          <button type="button" class="btn-exit" onclick="exitPopup()">Exit</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let lockedUsername = "";
+
+    function digitsOnly(el) {
+      el.value = el.value.replace(/[^0-9]/g, "");
+    }
+
+    function showView(name) {
+      document.getElementById("login-view").classList.toggle("hidden", name !== "login");
+      document.getElementById("register-view").classList.toggle("hidden", name !== "register");
+      document.getElementById("dashboard-view").classList.toggle("hidden", name !== "dashboard");
+    }
+
+    function setBanner(id, text) {
+      const el = document.getElementById(id);
+      if (!text) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      } else {
+        el.textContent = text;
+        el.classList.remove("hidden");
+      }
+    }
+
+    function openPopup(username, message) {
+      lockedUsername = username || document.getElementById("login-user").value.trim().toLowerCase();
+      document.getElementById("popup-msg").textContent = message;
+      document.getElementById("popup-pk").value = "";
+      document.getElementById("lock-backdrop").classList.add("open");
+      document.getElementById("popup-pk").focus();
+    }
+
+    function exitPopup() {
+      document.getElementById("lock-backdrop").classList.remove("open");
+      setBanner("login-err", "");
+      setBanner("login-ok", "Exited passkey check.");
+    }
+
+    async function callAuth(payload) {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      return await res.json();
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const u = document.getElementById("login-user").value.trim().toLowerCase();
+      const p = document.getElementById("login-pw").value;
+      setBanner("login-ok", "");
+
+      const data = await callAuth({ action: "login", username: u, password: p });
+      if (data.ok) {
+        setBanner("login-err", "");
+        document.getElementById("dash-user").textContent = `Hi, ${data.user}`;
+        showView("dashboard");
+        return;
+      }
+
+      if (data.draftUser !== undefined) {
+        document.getElementById("login-user").value = data.draftUser;
+      }
+      setBanner("login-err", data.error || "Login failed.");
+      if (data.showPopup) {
+        openPopup(data.lockedUser || u, data.error);
+      }
+    });
+
+    document.getElementById("popup-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pk = document.getElementById("popup-pk").value.trim();
+      const targetUser = lockedUsername || document.getElementById("login-user").value.trim().toLowerCase();
+
+      const data = await callAuth({ action: "passkey_login", username: targetUser, passkey: pk });
+      if (data.ok) {
+        document.getElementById("lock-backdrop").classList.remove("open");
+        setBanner("login-err", "");
+        document.getElementById("dash-user").textContent = `Hi, ${data.user}`;
+        showView("dashboard");
+        return;
+      }
+
+      setBanner("login-err", data.error || "Passkey login failed.");
+      openPopup(data.lockedUser || targetUser, data.error || "Empty or wrong passkey.");
+    });
+
+    document.getElementById("register-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const u = document.getElementById("reg-user").value.trim().toLowerCase();
+      const p = document.getElementById("reg-pw").value;
+      const pk = document.getElementById("reg-pk").value.trim();
+
+      const data = await callAuth({ action: "register", username: u, password: p, passkey: pk });
+      if (data.ok) {
+        setBanner("reg-err", "");
+        document.getElementById("login-user").value = u;
+        setBanner("login-ok", data.msg || "Account created.");
+        showView("login");
+        return;
+      }
+      setBanner("reg-err", data.error || "Registration failed.");
+    });
+
+    function logout() {
+      document.getElementById("login-pw").value = "";
+      setBanner("login-err", "");
+      setBanner("login-ok", "Signed out.");
+      showView("login");
+    }
+
+    function checkStrength() {
+      const len = document.getElementById("reg-pw").value.length;
+      const bar = document.getElementById("pw-bar");
+      const label = document.getElementById("pw-label");
+      if (len === 0) {
+        bar.style.width = "0%";
+        bar.style.backgroundColor = "transparent";
+        label.textContent = "Password strength: None";
+      } else if (len < 5) {
+        bar.style.width = "33%";
+        bar.style.backgroundColor = "#cf222e";
+        label.textContent = "Password strength: Weak";
+      } else if (len < 8) {
+        bar.style.width = "66%";
+        bar.style.backgroundColor = "#d97706";
+        label.textContent = "Password strength: Medium";
+      } else {
+        bar.style.width = "100%";
+        bar.style.backgroundColor = "#1a7f37";
+        label.textContent = "Password strength: Strong";
+      }
+    }
+  </script>
+</body>
+</html>
